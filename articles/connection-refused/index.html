@@ -1,0 +1,108 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>curl 提示 Connection refused 怎么排查？三平台步骤</title><meta name="description" content="curl 报 Connection refused，是本机代理端口没开，还是远端连接被拒绝？本文分别介绍 Windows、macOS 和 Ubuntu 的端口与请求检查方法，沿着 curl 输出判断拒绝发生在本机入口、代理握手还是目标连接，并说明如何安全核对占用进程，不误停其他程序。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/connection-refused/"><meta property="og:url" content="https://ladderer.com/articles/connection-refused/"><meta property="og:title" content="curl 提示 Connection refused 怎么排查？三平台步骤"><meta property="og:description" content="curl 报 Connection refused，是本机代理端口没开，还是远端连接被拒绝？本文分别介绍 Windows、macOS 和 Ubuntu 的端口与请求检查方法，沿着 curl 输出判断拒绝发生在本机入口、代理握手还是目标连接，并说明如何安全核对占用进程，不误停其他程序。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="curl 提示 Connection refused 怎么排查？三平台步骤"><meta name="twitter:description" content="curl 报 Connection refused，是本机代理端口没开，还是远端连接被拒绝？本文分别介绍 Windows、macOS 和 Ubuntu 的端口与请求检查方法，沿着 curl 输出判断拒绝发生在本机入口、代理握手还是目标连接，并说明如何安全核对占用进程，不误停其他程序。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"curl 提示 Connection refused，怎么排查？Windows、macOS 和 Ubuntu 操作","description":"curl 报 Connection refused，是本机代理端口没开，还是远端连接被拒绝？本文分别介绍 Windows、macOS 和 Ubuntu 的端口与请求检查方法，沿着 curl 输出判断拒绝发生在本机入口、代理握手还是目标连接，并说明如何安全核对占用进程，不误停其他程序。","inLanguage":"zh-CN","datePublished":"2026-11-29","dateModified":"2026-11-29","mainEntityOfPage":"https://ladderer.com/articles/connection-refused/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"curl 提示 Connection refused，怎么排查？Windows、macOS 和 Ubuntu 操作","item":"https://ladderer.com/articles/connection-refused/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="/">首页</a><a href="/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="/about/">关于</a></nav></div></header>
+      <div class="reading-progress" aria-hidden="true"><span></span></div>
+      <main class="article-shell" id="main">
+        <div class="article-intro">
+          <nav class="breadcrumbs" aria-label="当前位置">
+            <a href="/">首页</a><span aria-hidden="true">/</span><a href="/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <span aria-current="page">第 24 篇</span>
+          </nav>
+          <header class="article-header">
+            <p class="eyebrow">CHAPTER 24 <span> / 25</span></p>
+            <h1>curl 提示 Connection refused，怎么排查？Windows、macOS 和 Ubuntu 操作</h1>
+            <p class="article-summary">分清本机代理入口被拒绝，还是连接在远端阶段失败。</p>
+            <div class="article-meta"><span>约 6 分钟阅读</span><span>内容复核 <time datetime="2026-11-29">2026.11.29</time></span></div>
+          </header>
+        </div>
+        <nav class="toc-sidebar" aria-labelledby="article-toc-title">
+          <h2 id="article-toc-title">本文目录</h2>
+          <ol><li class="toc-h2"><a href="#windows-确认本机端口是否监听">Windows：确认本机端口是否监听</a></li><li class="toc-h2"><a href="#macos-用-lsof-与-curl-检查">macOS：用 lsof 与 curl 检查</a></li><li class="toc-h2"><a href="#ubuntu-用-ss-与-curl-检查">Ubuntu：用 ss 与 curl 检查</a></li><li class="toc-h2"><a href="#分清拒绝发生在哪一段">分清拒绝发生在哪一段</a></li><li class="toc-h2"><a href="#参考资料">参考资料</a></li></ol>
+        </nav>
+        <div class="article-main">
+          <article class="prose"><p><code>Connection refused</code> 表示连接被拒绝，常见原因是目标地址和端口上没有服务接受连接。先确认失败的是本机代理入口，还是远端网站；这两种情况要查的对象不同。</p>
+<p>以下用本机代理 <code>127.0.0.1:7890</code> 和测试网站 <code>https://example.com/</code> 举例。先在客户端设置中确认实际端口，再替换命令。测试不改系统代理，也不会结束进程。</p>
+<h2 id="windows-确认本机端口是否监听">Windows：确认本机端口是否监听</h2>
+<p>打开 Windows Terminal 的 PowerShell 标签页。先查询 TCP 监听：</p>
+<pre><code class="language-powershell">Get-NetTCPConnection -State Listen -LocalPort 7890 -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort, OwningProcess
+</code></pre>
+<p>没有输出时，常见原因是客户端未启动、核心未运行或端口不匹配。检查客户端状态和端口后再查一次。查到进程 ID 后，例如 <code>1234</code>，确认它属于哪个程序：</p>
+<pre><code class="language-powershell">Get-Process -Id 1234 | Select-Object Id, ProcessName, Path
+</code></pre>
+<p>再用 curl 测试本机 HTTP 代理：</p>
+<pre><code class="language-powershell">curl.exe -q --proxy http://127.0.0.1:7890 --connect-timeout 5 --max-time 15 -v https://example.com/ -o NUL
+</code></pre>
+<p>PowerShell 中使用 <code>curl.exe</code>，避免旧版 PowerShell 的 <code>curl</code> 别名。若本机端口查询不到监听，但 curl 报连接被拒绝，回到客户端核实协议和端口；如果查询显示由其他程序监听，不要直接结束它，先确认用途，再考虑在客户端改用空闲端口。</p>
+<p>Windows 11 通常自带 curl；若找不到，运行 <code>where.exe curl</code> 检查命令路径。[1]</p>
+<h2 id="macos-用-lsof-与-curl-检查">macOS：用 lsof 与 curl 检查</h2>
+<p>打开“终端”，查询本机 7890 端口的 TCP 监听：</p>
+<pre><code class="language-sh">lsof -nP -iTCP:7890 -sTCP:LISTEN
+</code></pre>
+<p>没有输出通常表示当前没有进程监听这个 TCP 端口。检查客户端是否启动、端口是否一致。若需要查看其他用户的进程，再加 <code>sudo</code> 重试。</p>
+<p>用 curl 发起一次请求：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 5 --max-time 15 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>如果 curl 在连接 <code>127.0.0.1:7890</code> 时就被拒绝，问题发生在本机入口这一段；若已经连上本机代理，后续才报错，就继续看代理握手或远端连接，不要再把它归为本机端口未监听。</p>
+<h2 id="ubuntu-用-ss-与-curl-检查">Ubuntu：用 ss 与 curl 检查</h2>
+<p>打开终端。检查本机端口监听：</p>
+<pre><code class="language-sh">ss -ltnp 'sport = :7890'
+</code></pre>
+<p>没有匹配项时，先核对客户端进程和配置端口。若需要查看其他用户的进程信息，可用 <code>sudo ss -ltnp 'sport = :7890'</code> 重查。不要为了看到进程名就改防火墙规则。</p>
+<p>然后测试代理：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 5 --max-time 15 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>Ubuntu 如果提示 <code>curl</code> 不存在，可从系统软件源安装：</p>
+<pre><code class="language-sh">sudo apt update
+sudo apt install curl
+</code></pre>
+<p>安装命令需要管理员权限，curl 测试本身不需要 <code>sudo</code>。[2]</p>
+<h2 id="分清拒绝发生在哪一段">分清拒绝发生在哪一段</h2>
+<p><code>curl -v</code> 会显示连接进度。看它最后成功到达的地址和阶段：</p>
+<ul>
+<li><strong>连接本机 <code>127.0.0.1:7890</code> 就被拒绝</strong>：查本地端口监听、客户端状态、协议和端口是否对应。</li>
+<li><strong>本机代理已连接，随后代理握手或远端连接失败</strong>：本地入口在工作，继续查代理服务配置、节点状态和网络路径。</li>
+<li><strong>目标网站返回 HTTP 错误码</strong>：已经收到网站响应，这不是 TCP 连接被拒绝；根据状态码判断网站端的拒绝或限制。</li>
+<li><strong>curl 报 <code>Connection timed out</code></strong>：连接一直没有得到回应，与立即拒绝不同，可能是路由、防火墙静默丢弃或远端无响应。</li>
+</ul>
+<p>也可以不经过代理直接请求同一网址作对照：</p>
+<pre><code class="language-sh">curl -q --noproxy &quot;*&quot; --connect-timeout 5 --max-time 15 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>Windows 将最后的 <code>/dev/null</code> 换成 <code>NUL</code>，并使用 <code>curl.exe</code>。直连对照只针对 curl 的显式代理设置；系统 TUN、VPN 或网关仍可能接管流量。</p>
+<p>排查时一次只核对一个端口或设置。把输出发给别人前，先删除账号、认证头、订阅地址和内网信息。更多监听查询方法见<a href="https://ladderer.com/articles/find-proxy-listening-port/">代理端口是谁在监听</a>。</p>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>[1] <a href="https://learn.microsoft.com/en-us/windows/curl/">Microsoft：Windows 中的 curl</a></li>
+<li>[2] <a href="https://ubuntu.com/server/docs/how-to/software/package-management/">Ubuntu Server：软件包管理</a></li>
+<li>[3] <a href="https://curl.se/docs/manpage.html">curl 手册：代理、超时与详细输出</a></li>
+</ul>
+<p>操作依据官方工具文档整理，三平台实机结果待补充。</p>
+</article>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="/articles/find-proxy-listening-port/">查询代理监听端口</a><p>查询监听地址、端口和对应进程，区分客户端未启动与端口占用。</p></li><li><a href="/articles/compare-direct-proxy/">对照直连与代理请求</a><p>固定网址，对照连接过程、响应和退出码，定位请求在哪一步失败。</p></li></ul></nav>
+          <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
+        </div>
+        <aside class="series-sidebar">
+          <nav aria-label="本组文章">
+            <a class="back-link" href="/#chapters">查看全部 25 篇文章 →</a>
+            <div class="sidebar-group"><h2>代理连接实操</h2>
+      <a href="/articles/curl-http-proxy-test/">
+        <span>20</span>curl 测试 HTTP 代理
+      </a>
+      <a href="/articles/curl-socks5-proxy-test/">
+        <span>21</span>curl 测试 SOCKS5 代理
+      </a>
+      <a href="/articles/compare-direct-proxy/">
+        <span>22</span>对照直连与代理请求
+      </a>
+      <a href="/articles/find-proxy-listening-port/">
+        <span>23</span>查询代理监听端口
+      </a>
+      <a href="/articles/connection-refused/" aria-current="page">
+        <span>24</span>排查 Connection refused
+      </a>
+      <a href="/articles/dns-tcp-tls-timeout/">
+        <span>25</span>区分 DNS、TCP、TLS 超时
+      </a></div>
+          </nav>
+          <nav class="article-pagination" aria-label="上一篇与下一篇">
+      <a rel="prev" href="/articles/find-proxy-listening-port/"><small>← 上一篇</small><strong>查询代理监听端口</strong></a>
+      <a rel="next" href="/articles/dns-tcp-tls-timeout/"><small>下一篇 →</small><strong>区分 DNS、TCP、TLS 超时</strong></a></nav>
+        </aside>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>

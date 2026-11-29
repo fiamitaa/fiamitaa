@@ -57,3 +57,6 @@
 
 - [直连与代理请求对照](https://ladderer.com/articles/compare-direct-proxy/)：三平台固定目标，比较请求路径和错误阶段。
 - [查询代理监听端口](https://ladderer.com/articles/find-proxy-listening-port/)：核对监听地址和进程，定位端口问题。
+
+- [排查 Connection refused](https://ladderer.com/articles/connection-refused/)：从本机监听到远端连接，找到被拒绝的阶段。
+- [区分 DNS、TCP、TLS 超时](https://ladderer.com/articles/dns-tcp-tls-timeout/)：用 curl 输出按解析、连接和握手阶段排查。
