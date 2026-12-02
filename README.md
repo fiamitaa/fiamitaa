@@ -60,3 +60,5 @@
 
 - [排查 Connection refused](https://ladderer.com/articles/connection-refused/)：从本机监听到远端连接，找到被拒绝的阶段。
 - [区分 DNS、TCP、TLS 超时](https://ladderer.com/articles/dns-tcp-tls-timeout/)：用 curl 输出按解析、连接和握手阶段排查。
+
+- [排查 HTTPS 证书错误](https://ladderer.com/articles/https-certificate-errors/)：分平台检查时间、网址、证书信任库与代理路径。

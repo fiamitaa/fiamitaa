@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu</title><meta name="description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:url" content="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta property="og:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta name="twitter:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","description":"HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。","inLanguage":"zh-CN","datePublished":"2026-12-02","dateModified":"2026-12-02","mainEntityOfPage":"https://ladderer.com/articles/https-certificate-errors/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","item":"https://ladderer.com/articles/https-certificate-errors/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="/">首页</a><a href="/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="/about/">关于</a></nav></div></header>
+      <div class="reading-progress" aria-hidden="true"><span></span></div>
+      <main class="article-shell" id="main">
+        <div class="article-intro">
+          <nav class="breadcrumbs" aria-label="当前位置">
+            <a href="/">首页</a><span aria-hidden="true">/</span><a href="/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <span aria-current="page">第 26 篇</span>
+          </nav>
+          <header class="article-header">
+            <p class="eyebrow">CHAPTER 26 <span> / 26</span></p>
+            <h1>HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作</h1>
+            <p class="article-summary">核对系统时间、网址与信任库，定位证书验证失败的原因。</p>
+            <div class="article-meta"><span>约 9 分钟阅读</span><span>内容复核 <time datetime="2026-12-02">2026.12.02</time></span></div>
+          </header>
+        </div>
+        <nav class="toc-sidebar" aria-labelledby="article-toc-title">
+          <h2 id="article-toc-title">本文目录</h2>
+          <ol><li class="toc-h2"><a href="#先记下完整错误">先记下完整错误</a></li><li class="toc-h2"><a href="#windows-核对时间和-curl-来源">Windows：核对时间和 curl 来源</a></li><li class="toc-h2"><a href="#macos-检查终端工具与网络路径">macOS：检查终端工具与网络路径</a></li><li class="toc-h2"><a href="#ubuntu-检查校时与-ca-软件包">Ubuntu：检查校时与 CA 软件包</a></li><li class="toc-h2"><a href="#根据对照结果继续查">根据对照结果继续查</a></li><li class="toc-h2"><a href="#参考资料">参考资料</a></li></ol>
+        </nav>
+        <div class="article-main">
+          <article class="prose"><p>curl 提示 <code>certificate verify failed</code>，浏览器却能打开，先别急着加 <code>-k</code>。证书错误可能来自系统时间、网址与证书不匹配、服务端证书链，或者不同程序使用了不同的信任库。找到具体原因，比绕过提示更有用。</p>
+<p>下面以 <code>https://example.com/</code> 为测试地址，本机 HTTP 代理端口以 <code>127.0.0.1:7890</code> 为例。排查时替换成实际网址和端口，使用公开页面，不带登录令牌。操作面向 Windows 11、macOS 和 Ubuntu 当前常用桌面或终端环境；具体菜单名称可能随系统语言变化。</p>
+<h2 id="先记下完整错误">先记下完整错误</h2>
+<p>证书校验主要确认：证书是否在有效期内、是否适用于当前网址，以及证书链能否连接到程序信任的证书颁发机构。curl 通常默认执行这些校验。[1]</p>
+<p>先区分三类提示：</p>
+<div class="table-wrap" role="region" aria-label="对比表格，可横向滚动" tabindex="0"><table>
+<thead>
+<tr>
+<th>提示线索</th>
+<th>优先检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>expired、not yet valid</td>
+<td>设备时间、时区和证书有效期</td>
+</tr>
+<tr>
+<td>hostname mismatch、no alternative certificate subject name</td>
+<td>地址栏中的主机名与证书适用域名</td>
+</tr>
+<tr>
+<td>unable to get local issuer、unknown CA、self-signed</td>
+<td>服务端证书链、当前 curl 的信任库和网络中的证书替换</td>
+</tr>
+</tbody>
+</table></div>
+<p>这些词只提供方向。curl 的错误码 <code>60</code> 表示对端证书验证失败，不能单凭这个数字断定网站证书过期。[2]</p>
+<h2 id="windows-核对时间和-curl-来源">Windows：核对时间和 curl 来源</h2>
+<p>在开始菜单打开“设置”，进入“时间和语言 → 日期和时间”。检查日期、时间和时区；允许自动校时的设备可以使用“立即同步”。受组织管理时，按管理员规定处理校时失败，不要随意更换时间服务。</p>
+<p>打开 Windows Terminal 的 PowerShell 标签页，确认实际调用的 curl：</p>
+<pre><code class="language-powershell">where.exe curl
+curl.exe --version
+</code></pre>
+<p>如果列出多个路径，可能同时装有系统版、Git 附带版或其他发行版。版本输出中的 TLS 后端值得记录：使用 Schannel 的 curl 通常通过 Windows 原生证书库验证，其他构建不一定采用相同来源。[1]</p>
+<p>执行跳过 curl 显式代理的请求：</p>
+<pre><code class="language-powershell">curl.exe -q --noproxy &quot;*&quot; --connect-timeout 10 --max-time 30 -v https://example.com/ -o NUL
+</code></pre>
+<p>再指定本机 HTTP 代理作对照：</p>
+<pre><code class="language-powershell">curl.exe -q --noproxy example.invalid --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o NUL
+</code></pre>
+<p><code>example.invalid</code> 是专门设置的不匹配代理例外，测试网址不要改成这个域名。这种写法避免 Windows PowerShell 旧版对空字符串参数的处理差异。</p>
+<p>如果怀疑环境里指定了证书文件，可以查询：</p>
+<pre><code class="language-powershell">Get-Item Env:CURL_CA_BUNDLE, Env:SSL_CERT_FILE, Env:SSL_CERT_DIR -ErrorAction SilentlyContinue
+</code></pre>
+<p>有输出不一定是错误。先核对路径和用途，不要直接删除公司或开发环境所需的设置。可在浏览器页面信息或开发者工具的安全面板中查看该站证书，比较颁发者、适用域名和有效期；浏览器成功不能证明 curl 使用了同一信任库。</p>
+<h2 id="macos-检查终端工具与网络路径">macOS：检查终端工具与网络路径</h2>
+<p>打开“系统设置 → 通用 → 日期与时间”，确认日期、时区和自动设置状态。组织管理的设备如果不能修改，先联系管理员。</p>
+<p>按 Command + 空格打开“终端”，执行：</p>
+<pre><code class="language-sh">type -a curl
+curl --version
+</code></pre>
+<p>系统路径和包管理器路径可能各有一份 curl。是否使用 Apple 原生信任服务，取决于该构建及 TLS 后端，不能只看操作系统名称。[1]</p>
+<p>对同一个网址执行两次请求：</p>
+<pre><code class="language-sh">curl -q --noproxy &quot;*&quot; --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+</code></pre>
+<pre><code class="language-sh">curl -q --noproxy &quot;&quot; --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>检查是否指定了外部证书文件：</p>
+<pre><code class="language-sh">printenv CURL_CA_BUNDLE SSL_CERT_FILE SSL_CERT_DIR
+</code></pre>
+<p>没有输出只说明这些变量当前未设置，不代表没有其他证书配置。若浏览器和 curl 结果不同，可用“钥匙串访问”查看已知证书的详细信息，但不要把来源不明的根证书改为“始终信任”。先查清 curl 使用哪个信任库，以及站点是否提供完整证书链。</p>
+<h2 id="ubuntu-检查校时与-ca-软件包">Ubuntu：检查校时与 CA 软件包</h2>
+<p>桌面版按 Ctrl + Alt + T，服务器版使用当前 shell，先查看系统时间和同步状态：</p>
+<pre><code class="language-sh">timedatectl status
+</code></pre>
+<p>如果设备没有使用 systemd，改查该环境的校时服务；不要为了执行这条查询安装或切换系统服务。系统时间不对时，在“设置 → 系统 → 日期与时间”或管理员规定的时间服务中处理，再重新测试。</p>
+<p>确认工具和证书包：</p>
+<pre><code class="language-sh">curl --version
+dpkg-query -W curl ca-certificates
+</code></pre>
+<p>缺少相关软件包时，从已配置的可信 Ubuntu 软件源安装：</p>
+<pre><code class="language-sh">sudo apt update
+sudo apt install curl ca-certificates
+</code></pre>
+<p>若软件源本身也报证书错误，先检查时间、网络和源地址，不要关闭 APT 的证书校验。Ubuntu 的本地 CA 管理方式见官方说明。[3]</p>
+<p>执行两条对照命令：</p>
+<pre><code class="language-sh">curl -q --noproxy &quot;*&quot; --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+</code></pre>
+<pre><code class="language-sh">curl -q --noproxy &quot;&quot; --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>再检查证书环境变量：</p>
+<pre><code class="language-sh">printenv CURL_CA_BUNDLE SSL_CERT_FILE SSL_CERT_DIR
+</code></pre>
+<p>curl 可能在详细输出中给出 CA 文件或目录。核对文件是否存在、路径是否符合预期；不要从陌生网页下载一个证书包覆盖系统文件。</p>
+<h2 id="根据对照结果继续查">根据对照结果继续查</h2>
+<p>只有一个网址失败，先核对域名拼写、证书有效期及服务端是否漏发中间证书。把域名替换为服务器 IP，反而可能造成名称不匹配；排查时保留原主机名。</p>
+<p>只有代理路径失败，查看客户端日志，确认请求经过哪个节点。普通 HTTP CONNECT 或 SOCKS5 转发本身不要求安装根证书；如果页面或软件要求安装证书，先弄清是否存在单位网络检查、调试代理或其他解密环节。证书颁发者异常变化是一条线索，不能单凭它判定遭到攻击。</p>
+<p>同一台设备上多个无关网站都失败，优先检查校时、curl 构建、CA 路径以及网络是否存在认证门户。确需使用组织私有 CA 时，通过已核验的管理员渠道取得证书和指纹，再按组织流程配置；不要把聊天附件直接设为受信任根。</p>
+<p>本篇使用 HTTP 代理访问 HTTPS 目标。如果配置的是 <code>https://</code> 代理，代理自身与目标站点有两段独立的证书验证，需要从错误位置判断失败的是哪一段。[1]</p>
+<p><code>--noproxy &quot;*&quot;</code> 只跳过 curl 的显式代理，系统 VPN、TUN 或路由器仍可能接管连接。路径对照的方法见<a href="https://ladderer.com/articles/compare-direct-proxy/">直连与代理请求对照</a>。如果错误其实是握手超时而非证书验证失败，继续看<a href="https://ladderer.com/articles/dns-tcp-tls-timeout/">DNS、TCP、TLS 超时排查</a>。</p>
+<p>测试命令只影响当前请求，无需恢复系统代理。若按前面步骤改过时间或安装软件，确认修改符合设备管理要求。求助时提供系统、curl 版本、错误原文和失败网址的公开域名；认证头、Cookie 和内部域名先脱敏。</p>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>[1] <a href="https://curl.se/docs/sslcerts.html">curl：TLS 证书验证、原生信任库与代理证书</a></li>
+<li>[2] <a href="https://curl.se/libcurl/c/libcurl-errors.html">curl：错误码</a></li>
+<li>[3] <a href="https://ubuntu.com/server/docs/how-to/security/install-a-root-ca-certificate-in-the-trust-store/">Ubuntu Server：安装本地 CA 证书与信任库管理</a></li>
+<li>[4] <a href="https://learn.microsoft.com/en-us/windows/curl/">Microsoft：Windows 中的 curl</a></li>
+</ul>
+<p>操作依据官方资料整理，三平台实机结果待补充。</p>
+</article>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="/articles/dns-tcp-tls-timeout/">区分 DNS、TCP、TLS 超时</a><p>沿着 curl 请求阶段，判断失败在解析、连接还是握手。</p></li><li><a href="/articles/compare-direct-proxy/">对照直连与代理请求</a><p>固定网址，对照连接过程、响应和退出码，定位请求在哪一步失败。</p></li></ul></nav>
+          <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
+        </div>
+        <aside class="series-sidebar">
+          <nav aria-label="本组文章">
+            <a class="back-link" href="/#chapters">查看全部 26 篇文章 →</a>
+            <div class="sidebar-group"><h2>代理连接实操</h2>
+      <a href="/articles/curl-http-proxy-test/">
+        <span>20</span>curl 测试 HTTP 代理
+      </a>
+      <a href="/articles/curl-socks5-proxy-test/">
+        <span>21</span>curl 测试 SOCKS5 代理
+      </a>
+      <a href="/articles/compare-direct-proxy/">
+        <span>22</span>对照直连与代理请求
+      </a>
+      <a href="/articles/find-proxy-listening-port/">
+        <span>23</span>查询代理监听端口
+      </a>
+      <a href="/articles/connection-refused/">
+        <span>24</span>排查 Connection refused
+      </a>
+      <a href="/articles/dns-tcp-tls-timeout/">
+        <span>25</span>区分 DNS、TCP、TLS 超时
+      </a>
+      <a href="/articles/https-certificate-errors/" aria-current="page">
+        <span>26</span>排查 HTTPS 证书错误
+      </a></div>
+          </nav>
+          <nav class="article-pagination" aria-label="上一篇与下一篇">
+      <a rel="prev" href="/articles/dns-tcp-tls-timeout/"><small>← 上一篇</small><strong>区分 DNS、TCP、TLS 超时</strong></a></nav>
+        </aside>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>
