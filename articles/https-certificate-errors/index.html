@@ -1,13 +1,13 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu</title><meta name="description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:url" content="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta property="og:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta name="twitter:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","description":"HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。","inLanguage":"zh-CN","datePublished":"2026-12-02","dateModified":"2026-12-02","mainEntityOfPage":"https://ladderer.com/articles/https-certificate-errors/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","item":"https://ladderer.com/articles/https-certificate-errors/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="/">首页</a><a href="/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="/about/">关于</a></nav></div></header>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu</title><meta name="description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:url" content="https://ladderer.com/articles/https-certificate-errors/"><meta property="og:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta property="og:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu"><meta name="twitter:description" content="HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","description":"HTTPS 证书验证失败，浏览器能打开而 curl 报错，该查哪里？本文分别给出 Windows、macOS 和 Ubuntu 的校时、工具版本、证书路径与代理对照操作，分清过期、域名不匹配和信任链问题。了解不同 curl 构建的证书库差异，不靠关闭校验掩盖错误，并整理可脱敏提交的排查信息。","inLanguage":"zh-CN","datePublished":"2026-12-02","dateModified":"2026-12-02","mainEntityOfPage":"https://ladderer.com/articles/https-certificate-errors/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作","item":"https://ladderer.com/articles/https-certificate-errors/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="https://ladderer.com/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="https://ladderer.com/">首页</a><a href="https://ladderer.com/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="https://ladderer.com/about/">关于</a></nav></div></header>
       <div class="reading-progress" aria-hidden="true"><span></span></div>
       <main class="article-shell" id="main">
         <div class="article-intro">
           <nav class="breadcrumbs" aria-label="当前位置">
-            <a href="/">首页</a><span aria-hidden="true">/</span><a href="/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <a href="https://ladderer.com/">首页</a><span aria-hidden="true">/</span><a href="https://ladderer.com/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
             <span aria-current="page">第 26 篇</span>
           </nav>
           <header class="article-header">
-            <p class="eyebrow">CHAPTER 26 <span> / 26</span></p>
+            <p class="eyebrow">CHAPTER 26 <span> / 28</span></p>
             <h1>HTTPS 证书错误怎么排查？Windows、macOS 和 Ubuntu 操作</h1>
             <p class="article-summary">核对系统时间、网址与信任库，定位证书验证失败的原因。</p>
             <div class="article-meta"><span>约 9 分钟阅读</span><span>内容复核 <time datetime="2026-12-02">2026.12.02</time></span></div>
@@ -119,36 +119,43 @@ sudo apt install curl ca-certificates
 </ul>
 <p>操作依据官方资料整理，三平台实机结果待补充。</p>
 </article>
-          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="/articles/dns-tcp-tls-timeout/">区分 DNS、TCP、TLS 超时</a><p>沿着 curl 请求阶段，判断失败在解析、连接还是握手。</p></li><li><a href="/articles/compare-direct-proxy/">对照直连与代理请求</a><p>固定网址，对照连接过程、响应和退出码，定位请求在哪一步失败。</p></li></ul></nav>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="https://ladderer.com/articles/dns-tcp-tls-timeout/">区分 DNS、TCP、TLS 超时</a><p>沿着 curl 请求阶段，判断失败在解析、连接还是握手。</p></li><li><a href="https://ladderer.com/articles/compare-direct-proxy/">对照直连与代理请求</a><p>固定网址，对照连接过程、响应和退出码，定位请求在哪一步失败。</p></li></ul></nav>
           <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
         </div>
         <aside class="series-sidebar">
           <nav aria-label="本组文章">
-            <a class="back-link" href="/#chapters">查看全部 26 篇文章 →</a>
+            <a class="back-link" href="https://ladderer.com/#chapters">查看全部 28 篇文章 →</a>
             <div class="sidebar-group"><h2>代理连接实操</h2>
-      <a href="/articles/curl-http-proxy-test/">
+      <a href="https://ladderer.com/articles/curl-http-proxy-test/">
         <span>20</span>curl 测试 HTTP 代理
       </a>
-      <a href="/articles/curl-socks5-proxy-test/">
+      <a href="https://ladderer.com/articles/curl-socks5-proxy-test/">
         <span>21</span>curl 测试 SOCKS5 代理
       </a>
-      <a href="/articles/compare-direct-proxy/">
+      <a href="https://ladderer.com/articles/compare-direct-proxy/">
         <span>22</span>对照直连与代理请求
       </a>
-      <a href="/articles/find-proxy-listening-port/">
+      <a href="https://ladderer.com/articles/find-proxy-listening-port/">
         <span>23</span>查询代理监听端口
       </a>
-      <a href="/articles/connection-refused/">
+      <a href="https://ladderer.com/articles/connection-refused/">
         <span>24</span>排查 Connection refused
       </a>
-      <a href="/articles/dns-tcp-tls-timeout/">
+      <a href="https://ladderer.com/articles/dns-tcp-tls-timeout/">
         <span>25</span>区分 DNS、TCP、TLS 超时
       </a>
-      <a href="/articles/https-certificate-errors/" aria-current="page">
+      <a href="https://ladderer.com/articles/https-certificate-errors/" aria-current="page">
         <span>26</span>排查 HTTPS 证书错误
+      </a>
+      <a href="https://ladderer.com/articles/browser-terminal-egress/">
+        <span>27</span>对照浏览器和终端出口
+      </a>
+      <a href="https://ladderer.com/articles/curl-proxy-environment-variables/">
+        <span>28</span>检查环境变量是否影响 curl
       </a></div>
           </nav>
           <nav class="article-pagination" aria-label="上一篇与下一篇">
-      <a rel="prev" href="/articles/dns-tcp-tls-timeout/"><small>← 上一篇</small><strong>区分 DNS、TCP、TLS 超时</strong></a></nav>
+      <a rel="prev" href="https://ladderer.com/articles/dns-tcp-tls-timeout/"><small>← 上一篇</small><strong>区分 DNS、TCP、TLS 超时</strong></a>
+      <a rel="next" href="https://ladderer.com/articles/browser-terminal-egress/"><small>下一篇 →</small><strong>对照浏览器和终端出口</strong></a></nav>
         </aside>
-      </main><footer class="site-footer"><div><a class="footer-brand" href="/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="https://ladderer.com/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="https://ladderer.com/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>

@@ -62,3 +62,6 @@
 - [区分 DNS、TCP、TLS 超时](https://ladderer.com/articles/dns-tcp-tls-timeout/)：用 curl 输出按解析、连接和握手阶段排查。
 
 - [排查 HTTPS 证书错误](https://ladderer.com/articles/https-certificate-errors/)：分平台检查时间、网址、证书信任库与代理路径。
+
+- [浏览器和终端出口 IP 不同，怎么核对](https://ladderer.com/articles/browser-terminal-egress/)：分平台比较浏览器、curl 与显式代理请求。
+- [环境变量会影响 curl 代理吗](https://ladderer.com/articles/curl-proxy-environment-variables/)：检查代理变量并做临时对照。

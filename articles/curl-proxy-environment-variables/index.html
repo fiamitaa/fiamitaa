@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>环境变量会影响 curl 代理吗？三平台检查步骤</title><meta name="description" content="没有写 --proxy，curl 为什么仍可能使用代理？分别查看 Windows、macOS 和 Ubuntu 当前会话中的代理环境变量，用普通请求、显式代理和临时清理后的请求进行对照。文章说明 curl 配置文件、环境变量与 NO_PROXY 的区别，并给出只影响当前会话或单条命令的检查方法。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/curl-proxy-environment-variables/"><meta property="og:url" content="https://ladderer.com/articles/curl-proxy-environment-variables/"><meta property="og:title" content="环境变量会影响 curl 代理吗？三平台检查步骤"><meta property="og:description" content="没有写 --proxy，curl 为什么仍可能使用代理？分别查看 Windows、macOS 和 Ubuntu 当前会话中的代理环境变量，用普通请求、显式代理和临时清理后的请求进行对照。文章说明 curl 配置文件、环境变量与 NO_PROXY 的区别，并给出只影响当前会话或单条命令的检查方法。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="环境变量会影响 curl 代理吗？三平台检查步骤"><meta name="twitter:description" content="没有写 --proxy，curl 为什么仍可能使用代理？分别查看 Windows、macOS 和 Ubuntu 当前会话中的代理环境变量，用普通请求、显式代理和临时清理后的请求进行对照。文章说明 curl 配置文件、环境变量与 NO_PROXY 的区别，并给出只影响当前会话或单条命令的检查方法。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"环境变量会影响 curl 代理吗？Windows、macOS 和 Ubuntu 操作","description":"没有写 --proxy，curl 为什么仍可能使用代理？分别查看 Windows、macOS 和 Ubuntu 当前会话中的代理环境变量，用普通请求、显式代理和临时清理后的请求进行对照。文章说明 curl 配置文件、环境变量与 NO_PROXY 的区别，并给出只影响当前会话或单条命令的检查方法。","inLanguage":"zh-CN","datePublished":"2026-12-07","dateModified":"2026-12-07","mainEntityOfPage":"https://ladderer.com/articles/curl-proxy-environment-variables/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"环境变量会影响 curl 代理吗？Windows、macOS 和 Ubuntu 操作","item":"https://ladderer.com/articles/curl-proxy-environment-variables/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="https://ladderer.com/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="https://ladderer.com/">首页</a><a href="https://ladderer.com/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="https://ladderer.com/about/">关于</a></nav></div></header>
+      <div class="reading-progress" aria-hidden="true"><span></span></div>
+      <main class="article-shell" id="main">
+        <div class="article-intro">
+          <nav class="breadcrumbs" aria-label="当前位置">
+            <a href="https://ladderer.com/">首页</a><span aria-hidden="true">/</span><a href="https://ladderer.com/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <span aria-current="page">第 28 篇</span>
+          </nav>
+          <header class="article-header">
+            <p class="eyebrow">CHAPTER 28 <span> / 28</span></p>
+            <h1>环境变量会影响 curl 代理吗？Windows、macOS 和 Ubuntu 操作</h1>
+            <p class="article-summary">查看代理变量，并对照普通、显式代理和临时清理后的请求。</p>
+            <div class="article-meta"><span>约 7 分钟阅读</span><span>内容复核 <time datetime="2026-12-07">2026.12.07</time></span></div>
+          </header>
+        </div>
+        <nav class="toc-sidebar" aria-labelledby="article-toc-title">
+          <h2 id="article-toc-title">本文目录</h2>
+          <ol><li class="toc-h2"><a href="#windows-检查当前-powershell-会话">Windows：检查当前 PowerShell 会话</a></li><li class="toc-h2"><a href="#macos-检查并临时清除-shell-变量">macOS：检查并临时清除 shell 变量</a></li><li class="toc-h2"><a href="#ubuntu-当前终端对照">Ubuntu：当前终端对照</a></li><li class="toc-h2"><a href="#怎么判断变量确实生效">怎么判断变量确实生效</a></li><li class="toc-h2"><a href="#参考资料">参考资料</a></li></ol>
+        </nav>
+        <div class="article-main">
+          <article class="prose"><p>明明没给 curl 加 <code>--proxy</code>，请求却像是走了代理；或者清掉客户端设置后，终端访问仍绕路。curl 可能读到了当前进程的代理环境变量。检查变量，再和显式指定代理、跳过代理的请求对照，能很快确认它有没有影响。</p>
+<p>下面用 <code>https://example.com/</code> 和本机端口 <code>127.0.0.1:7890</code> 举例。测试只影响当前命令或当前终端会话，不修改系统代理。Windows 环境变量名称不区分大小写，macOS 和 Ubuntu 则区分。curl 的 <code>http_proxy</code> 只接受小写名称；<code>https_proxy</code>、<code>all_proxy</code> 和 <code>no_proxy</code> 也支持大写形式，同时设置时优先使用小写。[1][1]</p>
+<h2 id="windows-检查当前-powershell-会话">Windows：检查当前 PowerShell 会话</h2>
+<p>打开 Windows Terminal 的 PowerShell 标签页，列出代理相关变量：</p>
+<pre><code class="language-powershell">Get-ChildItem Env:*proxy*
+</code></pre>
+<p>用不带代理参数的 curl 请求，再显式指定代理作比较：</p>
+<pre><code class="language-powershell">curl.exe -q --connect-timeout 10 --max-time 20 -v https://example.com/ -o NUL
+</code></pre>
+<pre><code class="language-powershell">curl.exe -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 20 -v https://example.com/ -o NUL
+</code></pre>
+<p><code>-q</code> 必须放在第一个 curl 参数位置，它会忽略默认 curl 配置文件；但不会清除环境变量。若第一条请求受变量影响，详细输出会显示 curl 尝试连接的代理地址。使用 <code>curl.exe</code> 避免旧版 PowerShell 的 <code>curl</code> 别名。[2]</p>
+<p>只想在当前 PowerShell 窗口临时清除变量，可先保存并移除，再测试：</p>
+<pre><code class="language-powershell">$oldHttpProxy = $env:HTTP_PROXY
+$oldHttpsProxy = $env:HTTPS_PROXY
+$oldAllProxy = $env:ALL_PROXY
+$env:HTTP_PROXY = $null
+$env:HTTPS_PROXY = $null
+$env:ALL_PROXY = $null
+</code></pre>
+<p>测试后恢复原值：</p>
+<pre><code class="language-powershell">$env:HTTP_PROXY = $oldHttpProxy
+$env:HTTPS_PROXY = $oldHttpsProxy
+$env:ALL_PROXY = $oldAllProxy
+</code></pre>
+<p>如果原来未设置，恢复为空即可。Windows 的变量名不区分大小写，查询时会保留已有名称的写法。不要直接用永久环境变量设置命令改系统配置来做一次排查。</p>
+<h2 id="macos-检查并临时清除-shell-变量">macOS：检查并临时清除 shell 变量</h2>
+<p>打开“终端”，先查看代理变量：</p>
+<pre><code class="language-sh">printenv | grep -i proxy
+</code></pre>
+<p>测试普通 curl 和显式代理 curl：</p>
+<pre><code class="language-sh">curl -q --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>要排除变量影响，可以只在这条命令中取消常见代理变量，不改变当前 shell，也不需要恢复：</p>
+<pre><code class="language-sh">env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy curl -q --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>这里保留了 <code>NO_PROXY</code> 和 <code>no_proxy</code>。它们用于控制例外范围，先不要和代理地址一起修改。命令结束后，当前终端中的变量仍保持原样。</p>
+<h2 id="ubuntu-当前终端对照">Ubuntu：当前终端对照</h2>
+<p>打开终端，列出大小写形式的常见代理变量：</p>
+<pre><code class="language-sh">printenv | grep -i proxy
+</code></pre>
+<p>运行未显式指定代理和显式指定代理的请求：</p>
+<pre><code class="language-sh">curl -q --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>如果要验证环境变量是否是原因，可只在当前命令中取消常见变量，不影响当前 shell 后续命令：</p>
+<pre><code class="language-sh">env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy curl -q --connect-timeout 10 --max-time 20 -v https://example.com/ -o /dev/null
+</code></pre>
+<p>若平时使用 <code>NO_PROXY</code>，不要在第一次对照中顺带改它。它控制哪些目标绕过代理，属于下一步单独核对的例外规则。[1]</p>
+<h2 id="怎么判断变量确实生效">怎么判断变量确实生效</h2>
+<p>若普通命令失败，清除变量后的请求成功，且显式代理请求也成功，通常说明变量指向的代理地址或端口有问题。若普通请求与清除变量后的请求一致，变量可能未设置、未被 curl 采用，或目标命中了 <code>NO_PROXY</code>。以 <code>-v</code> 中实际连接的地址为准，不要只凭变量名称猜测。</p>
+<p>curl 代理变量不等于系统代理开关。浏览器可能遵循操作系统设置或扩展，而某个终端进程读取自己的环境变量；<code>-q</code> 只忽略 curl 配置文件，不影响环境变量。需要查看浏览器和终端的路径差异，可先看<a href="https://ladderer.com/articles/browser-terminal-egress/">核对浏览器和终端出口</a>。</p>
+<p>分享输出前，检查代理变量是否包含用户名、密码或内部主机名。环境变量值和 curl 详细日志都可能暴露这些信息。</p>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>[1] <a href="https://curl.se/docs/manpage.html">curl 手册：代理环境变量与 NO_PROXY</a></li>
+<li>[2] <a href="https://learn.microsoft.com/en-us/windows/curl/">Microsoft：Windows 中的 curl</a></li>
+</ul>
+<p>操作依据官方文档整理，三平台实机结果待补充。</p>
+</article>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="https://ladderer.com/articles/browser-terminal-egress/">对照浏览器和终端出口</a><p>用同一查询地址比较浏览器与 curl 实际显示的出口。</p></li><li><a href="https://ladderer.com/articles/compare-direct-proxy/">对照直连与代理请求</a><p>固定网址，对照连接过程、响应和退出码，定位请求在哪一步失败。</p></li></ul></nav>
+          <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
+        </div>
+        <aside class="series-sidebar">
+          <nav aria-label="本组文章">
+            <a class="back-link" href="https://ladderer.com/#chapters">查看全部 28 篇文章 →</a>
+            <div class="sidebar-group"><h2>代理连接实操</h2>
+      <a href="https://ladderer.com/articles/curl-http-proxy-test/">
+        <span>20</span>curl 测试 HTTP 代理
+      </a>
+      <a href="https://ladderer.com/articles/curl-socks5-proxy-test/">
+        <span>21</span>curl 测试 SOCKS5 代理
+      </a>
+      <a href="https://ladderer.com/articles/compare-direct-proxy/">
+        <span>22</span>对照直连与代理请求
+      </a>
+      <a href="https://ladderer.com/articles/find-proxy-listening-port/">
+        <span>23</span>查询代理监听端口
+      </a>
+      <a href="https://ladderer.com/articles/connection-refused/">
+        <span>24</span>排查 Connection refused
+      </a>
+      <a href="https://ladderer.com/articles/dns-tcp-tls-timeout/">
+        <span>25</span>区分 DNS、TCP、TLS 超时
+      </a>
+      <a href="https://ladderer.com/articles/https-certificate-errors/">
+        <span>26</span>排查 HTTPS 证书错误
+      </a>
+      <a href="https://ladderer.com/articles/browser-terminal-egress/">
+        <span>27</span>对照浏览器和终端出口
+      </a>
+      <a href="https://ladderer.com/articles/curl-proxy-environment-variables/" aria-current="page">
+        <span>28</span>检查环境变量是否影响 curl
+      </a></div>
+          </nav>
+          <nav class="article-pagination" aria-label="上一篇与下一篇">
+      <a rel="prev" href="https://ladderer.com/articles/browser-terminal-egress/"><small>← 上一篇</small><strong>对照浏览器和终端出口</strong></a></nav>
+        </aside>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="https://ladderer.com/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="https://ladderer.com/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>
