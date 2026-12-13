@@ -34,7 +34,7 @@ url_list = [
     "https://ladderer.com/articles/report-connection-problem/",
     "https://ladderer.com/articles/curl-http-proxy-test/",
     "https://ladderer.com/articles/curl-socks5-proxy-test/",
-    "https://ladderer.com/articles/compare-direct-proxy/
+    "https://ladderer.com/articles/compare-direct-proxy/",
     "https://ladderer.com/articles/find-proxy-listening-port/",
     "https://ladderer.com/articles/connection-refused/",
     "https://ladderer.com/articles/dns-tcp-tls-timeout/",
