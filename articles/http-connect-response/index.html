@@ -1,0 +1,152 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT</title><meta name="description" content="看到 200 Connection established，网站就打开了吗？分别用 Windows、macOS 和 Ubuntu 的 curl 命令，沿着代理连接、CONNECT 响应、TLS 握手与 HTTP 状态读取结果。分清代理认证、上游连接及网站错误，保留证书验证，按失败阶段继续排查。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/http-connect-response/"><meta property="og:url" content="https://ladderer.com/articles/http-connect-response/"><meta property="og:title" content="200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT"><meta property="og:description" content="看到 200 Connection established，网站就打开了吗？分别用 Windows、macOS 和 Ubuntu 的 curl 命令，沿着代理连接、CONNECT 响应、TLS 握手与 HTTP 状态读取结果。分清代理认证、上游连接及网站错误，保留证书验证，按失败阶段继续排查。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT"><meta name="twitter:description" content="看到 200 Connection established，网站就打开了吗？分别用 Windows、macOS 和 Ubuntu 的 curl 命令，沿着代理连接、CONNECT 响应、TLS 握手与 HTTP 状态读取结果。分清代理认证、上游连接及网站错误，保留证书验证，按失败阶段继续排查。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT","description":"看到 200 Connection established，网站就打开了吗？分别用 Windows、macOS 和 Ubuntu 的 curl 命令，沿着代理连接、CONNECT 响应、TLS 握手与 HTTP 状态读取结果。分清代理认证、上游连接及网站错误，保留证书验证，按失败阶段继续排查。","inLanguage":"zh-CN","datePublished":"2026-12-14","dateModified":"2026-12-14","mainEntityOfPage":"https://ladderer.com/articles/http-connect-response/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT","item":"https://ladderer.com/articles/http-connect-response/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="/">首页</a><a href="/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="/about/">关于</a></nav></div></header>
+      <div class="reading-progress" aria-hidden="true"><span></span></div>
+      <main class="article-shell" id="main">
+        <div class="article-intro">
+          <nav class="breadcrumbs" aria-label="当前位置">
+            <a href="/">首页</a><span aria-hidden="true">/</span><a href="/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <span aria-current="page">第 30 篇</span>
+          </nav>
+          <header class="article-header">
+            <p class="eyebrow">CHAPTER 30 <span> / 30</span></p>
+            <h1>200 Connection established 就是网站打开了吗？读懂 HTTP CONNECT</h1>
+            <p class="article-summary">区分代理隧道建立、TLS 握手和网站最终响应。</p>
+            <div class="article-meta"><span>约 6 分钟阅读</span><span>内容复核 <time datetime="2026-12-14">2026.12.14</time></span></div>
+          </header>
+        </div>
+        <nav class="toc-sidebar" aria-labelledby="article-toc-title">
+          <h2 id="article-toc-title">本文目录</h2>
+          <ol><li class="toc-h2"><a href="#windows-输出里找两次响应">Windows：输出里找两次响应</a></li><li class="toc-h2"><a href="#macos-查看-connect-后续阶段">macOS：查看 CONNECT 后续阶段</a></li><li class="toc-h2"><a href="#ubuntu-从代理响应追到目标响应">Ubuntu：从代理响应追到目标响应</a></li><li class="toc-h2"><a href="#按顺序读-不要只找一个-200">按顺序读，不要只找一个 200</a></li><li class="toc-h2"><a href="#参考资料">参考资料</a></li></ol>
+        </nav>
+        <div class="article-main">
+          <article class="prose"><p>curl 输出 <code>200 Connection established</code>，后面却报证书错误或超时，为什么？前一个响应通常来自代理，表示 CONNECT 隧道建立；目标网站的 TLS 和网页请求还在后面。[1]</p>
+<p>本文只讨论通过 HTTP 代理访问 HTTPS 网站的常见过程。示例为 <code>127.0.0.1:7890</code> 和 <code>https://example.com/</code>，端口请按客户端实际 HTTP/Mixed 入口替换。命令不关闭证书验证，不修改系统代理。</p>
+<h2 id="windows-输出里找两次响应">Windows：输出里找两次响应</h2>
+<p>打开 Windows Terminal，进入 PowerShell，先确认程序：</p>
+<pre><code class="language-powershell">curl.exe --version
+</code></pre>
+<p>执行一次 HTTPS 请求：</p>
+<pre><code class="language-powershell">curl.exe -q --proxy http://127.0.0.1:7890 --noproxy example.invalid --connect-timeout 10 --max-time 30 -v https://example.com/ -o NUL
+</code></pre>
+<p><code>example.invalid</code> 是不匹配测试目标的代理例外，防止已有 <code>NO_PROXY</code> 让这次请求绕开代理。不要把测试网址换成它。请求结束后立刻读取 curl 退出码：</p>
+<pre><code class="language-powershell">$LASTEXITCODE
+</code></pre>
+<p>PowerShell 使用 <code>curl.exe</code>，避免旧版同名别名。若找不到命令，用 <code>where.exe curl</code> 检查路径。[2]</p>
+<h2 id="macos-查看-connect-后续阶段">macOS：查看 CONNECT 后续阶段</h2>
+<p>按 Command + 空格打开“终端”，确认 curl：</p>
+<pre><code class="language-sh">curl --version
+</code></pre>
+<p>执行请求，随后立即查看退出码：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --noproxy &quot;&quot; --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+printf 'exit=%s\n' &quot;$?&quot;
+</code></pre>
+<p>空的 <code>--noproxy</code> 参数清除本次代理例外。<code>-v</code> 的详细信息通常写入标准错误，丢弃网页正文并不会隐藏这些信息。</p>
+<h2 id="ubuntu-从代理响应追到目标响应">Ubuntu：从代理响应追到目标响应</h2>
+<p>桌面版按 Ctrl + Alt + T，服务器版使用当前 shell：</p>
+<pre><code class="language-sh">curl --version
+</code></pre>
+<p>缺少工具时先安装：</p>
+<pre><code class="language-sh">sudo apt update
+sudo apt install curl
+</code></pre>
+<p>测试命令本身无需管理员权限：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --noproxy &quot;&quot; --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null
+printf 'exit=%s\n' &quot;$?&quot;
+</code></pre>
+<p>每次只替换实际端口或目标网址，保持其他条件不变。软件源安装问题与目标网站的响应是两回事。[3]</p>
+<h2 id="按顺序读-不要只找一个-200">按顺序读，不要只找一个 200</h2>
+<p>下面是结构示例，具体文字、HTTP 版本和 TLS 输出会随 curl 构建变化，不是实测记录：</p>
+<pre><code class="language-text">* Connected to 127.0.0.1 ... port 7890
+&gt; CONNECT example.com:443 HTTP/1.1
+&lt; HTTP/1.1 200 Connection established
+* ... TLS 握手与证书验证 ...
+&gt; GET / ...
+&lt; HTTP/2 200
+</code></pre>
+<p>第一步说明本机代理端口接通。CONNECT 请求让代理建立到 <code>example.com:443</code> 的隧道；代理的成功响应只覆盖这一步。随后 curl 才通过隧道与目标进行 TLS 协商，校验证书，再发送网页请求。[1]</p>
+<div class="table-wrap" role="region" aria-label="对比表格，可横向滚动" tabindex="0"><table>
+<thead>
+<tr>
+<th>停在哪一步</th>
+<th>优先查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本机代理地址连接失败</td>
+<td>客户端、端口和监听地址</td>
+</tr>
+<tr>
+<td>CONNECT 返回 407</td>
+<td>代理认证要求与凭据配置，避免把凭据贴进公开日志</td>
+</tr>
+<tr>
+<td>CONNECT 返回 403、502 等</td>
+<td>代理端的策略或上游错误；状态码本身不足以定位根因</td>
+</tr>
+<tr>
+<td>CONNECT 成功，TLS 失败</td>
+<td>证书校验、系统时间、连接中断或 TLS 协商</td>
+</tr>
+<tr>
+<td>TLS 成功，网站返回 403、404 等</td>
+<td>目标站点或中间 HTTP 服务的响应，不等同于代理握手失败</td>
+</tr>
+</tbody>
+</table></div>
+<p>普通 HTTP 代理转发加密隧道时，不需要读取 HTTPS 正文；使用 HTTPS 代理则还多一段客户端到代理的 TLS，需区分两段验证。普通 HTTP 目标也未必使用 CONNECT，不能把上面顺序套用到所有请求。</p>
+<p>curl 没有加 <code>--fail</code> 时，传输完成但网站返回 404 仍可能退出为 0。判断结果要一起看代理响应、TLS、最终 HTTP 状态和错误行。若 CONNECT 成功后出现证书报错，继续看<a href="https://ladderer.com/articles/https-certificate-errors/">HTTPS 证书排查</a>，不要用关闭验证的方法把提示藏起来。</p>
+<p>这些命令只影响当前请求，无需恢复配置。求助时保留报错前后的阶段顺序，删除认证头、Cookie 和私人网址后再分享。</p>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>[1] <a href="https://everything.curl.dev/usingcurl/proxies/http.html">curl：HTTP 代理隧道</a></li>
+<li>[2] <a href="https://learn.microsoft.com/en-us/windows/curl/">Microsoft：Windows 中的 curl</a></li>
+<li>[3] <a href="https://ubuntu.com/server/docs/how-to/software/package-management/">Ubuntu：软件包管理</a></li>
+<li>[4] <a href="https://curl.se/docs/manpage.html">curl 手册：详细输出、代理与退出码</a></li>
+</ul>
+<p>操作依据当前 curl 官方文档整理，分别适用于 Windows 11 PowerShell、macOS 终端和 Ubuntu shell；未声称三平台实机验证。</p>
+</article>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="/articles/https-certificate-errors/">排查 HTTPS 证书错误</a><p>核对系统时间、网址与信任库，定位证书验证失败的原因。</p></li><li><a href="/articles/dns-tcp-tls-timeout/">区分 DNS、TCP、TLS 超时</a><p>沿着 curl 请求阶段，判断失败在解析、连接还是握手。</p></li></ul></nav>
+          <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
+        </div>
+        <aside class="series-sidebar">
+          <nav aria-label="本组文章">
+            <a class="back-link" href="/#chapters">查看全部 30 篇文章 →</a>
+            <div class="sidebar-group"><h2>代理连接实操</h2>
+      <a href="/articles/curl-http-proxy-test/">
+        <span>20</span>curl 测试 HTTP 代理
+      </a>
+      <a href="/articles/curl-socks5-proxy-test/">
+        <span>21</span>curl 测试 SOCKS5 代理
+      </a>
+      <a href="/articles/compare-direct-proxy/">
+        <span>22</span>对照直连与代理请求
+      </a>
+      <a href="/articles/find-proxy-listening-port/">
+        <span>23</span>查询代理监听端口
+      </a>
+      <a href="/articles/connection-refused/">
+        <span>24</span>排查 Connection refused
+      </a>
+      <a href="/articles/dns-tcp-tls-timeout/">
+        <span>25</span>区分 DNS、TCP、TLS 超时
+      </a>
+      <a href="/articles/https-certificate-errors/">
+        <span>26</span>排查 HTTPS 证书错误
+      </a>
+      <a href="/articles/browser-terminal-egress/">
+        <span>27</span>对照浏览器和终端出口
+      </a>
+      <a href="/articles/curl-proxy-environment-variables/">
+        <span>28</span>检查环境变量是否影响 curl
+      </a>
+      <a href="/articles/curl-no-proxy/">
+        <span>29</span>检查 NO_PROXY 例外
+      </a>
+      <a href="/articles/http-connect-response/" aria-current="page">
+        <span>30</span>读懂 HTTP CONNECT 响应
+      </a></div>
+          </nav>
+          <nav class="article-pagination" aria-label="上一篇与下一篇">
+      <a rel="prev" href="/articles/curl-no-proxy/"><small>← 上一篇</small><strong>检查 NO_PROXY 例外</strong></a></nav>
+        </aside>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>

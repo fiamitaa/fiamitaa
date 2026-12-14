@@ -65,3 +65,6 @@
 
 - [浏览器和终端出口 IP 不同，怎么核对](https://ladderer.com/articles/browser-terminal-egress/)：分平台比较浏览器、curl 与显式代理请求。
 - [环境变量会影响 curl 代理吗](https://ladderer.com/articles/curl-proxy-environment-variables/)：检查代理变量并做临时对照。
+
+- [检查 NO_PROXY 例外](https://ladderer.com/articles/curl-no-proxy/)：核对代理例外匹配。
+- [读懂 HTTP CONNECT 响应](https://ladderer.com/articles/http-connect-response/)：分清隧道建立与网站响应。
