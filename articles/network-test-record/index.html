@@ -1,0 +1,141 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例</title><meta name="description" content="遇到连接问题，怎样整理一份别人能复现的测试记录？本文分别给出 Windows、macOS 和 Ubuntu 的系统信息、curl 命令及退出码记录方法，并提供可复制模板。说明哪些字段有助于定位 DNS、连接或 TLS 阶段，也提醒清除订阅、令牌和私人地址，避免把敏感信息发进公开日志。"><meta name="theme-color" content="#123f35"><link rel="canonical" href="https://ladderer.com/articles/network-test-record/"><meta property="og:url" content="https://ladderer.com/articles/network-test-record/"><meta property="og:title" content="怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例"><meta property="og:description" content="遇到连接问题，怎样整理一份别人能复现的测试记录？本文分别给出 Windows、macOS 和 Ubuntu 的系统信息、curl 命令及退出码记录方法，并提供可复制模板。说明哪些字段有助于定位 DNS、连接或 TLS 阶段，也提醒清除订阅、令牌和私人地址，避免把敏感信息发进公开日志。"><meta property="og:type" content="article"><meta property="og:locale" content="zh_CN"><meta property="og:site_name" content="科学上网入门手册"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例"><meta name="twitter:description" content="遇到连接问题，怎样整理一份别人能复现的测试记录？本文分别给出 Windows、macOS 和 Ubuntu 的系统信息、curl 命令及退出码记录方法，并提供可复制模板。说明哪些字段有助于定位 DNS、连接或 TLS 阶段，也提醒清除订阅、令牌和私人地址，避免把敏感信息发进公开日志。"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Article","headline":"怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例","description":"遇到连接问题，怎样整理一份别人能复现的测试记录？本文分别给出 Windows、macOS 和 Ubuntu 的系统信息、curl 命令及退出码记录方法，并提供可复制模板。说明哪些字段有助于定位 DNS、连接或 TLS 阶段，也提醒清除订阅、令牌和私人地址，避免把敏感信息发进公开日志。","inLanguage":"zh-CN","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":"https://ladderer.com/articles/network-test-record/"},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://ladderer.com/"},{"@type":"ListItem","position":2,"name":"代理连接实操","item":"https://ladderer.com/#group-connection-tests"},{"@type":"ListItem","position":3,"name":"怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例","item":"https://ladderer.com/articles/network-test-record/"}]}]</script><script src="/assets/site.js" defer></script></head><body id="top"><a class="skip-link" href="#main">跳到正文</a><header class="site-header"><div class="header-inner"><a class="brand" href="/"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M7 8h8c4 0 5 4 9 4M7 16h18M7 24h8c4 0 5-4 9-4" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="8" r="3" fill="currentColor"/><circle cx="25" cy="12" r="3" fill="currentColor"/><circle cx="7" cy="24" r="3" fill="currentColor"/><circle cx="25" cy="20" r="3" fill="currentColor"/></svg></span><span>科学上网入门手册<small>THE NETWORK FIELD GUIDE</small></span></a><nav aria-label="主导航"><a  href="/">首页</a><a href="/#chapters">阅读目录</a><a href="https://github.com/fiamitaa/jichangtuijian" rel="nofollow sponsored noopener noreferrer">服务评测</a><a  href="/about/">关于</a></nav></div></header>
+      <div class="reading-progress" aria-hidden="true"><span></span></div>
+      <main class="article-shell" id="main">
+        <div class="article-intro">
+          <nav class="breadcrumbs" aria-label="当前位置">
+            <a href="/">首页</a><span aria-hidden="true">/</span><a href="/#group-connection-tests">代理连接实操</a><span aria-hidden="true">/</span>
+            <span aria-current="page">第 31 篇</span>
+          </nav>
+          <header class="article-header">
+            <p class="eyebrow">CHAPTER 31 <span> / 32</span></p>
+            <h1>怎样整理一份可复现的网络测试记录？Windows、macOS、Ubuntu 示例</h1>
+            <p class="article-summary">把系统、目标、命令和错误阶段整理成可复制的排查记录。</p>
+            <div class="article-meta"><span>约 5 分钟阅读</span><span>内容复核 <time datetime="2026-12-17">2026.12.17</time></span></div>
+          </header>
+        </div>
+        <nav class="toc-sidebar" aria-labelledby="article-toc-title">
+          <h2 id="article-toc-title">本文目录</h2>
+          <ol><li class="toc-h2"><a href="#记录前先固定条件">记录前先固定条件</a></li><li class="toc-h2"><a href="#windows-powershell-记录模板">Windows：PowerShell 记录模板</a></li><li class="toc-h2"><a href="#macos-用终端保存必要输出">macOS：用终端保存必要输出</a></li><li class="toc-h2"><a href="#ubuntu-记录发行版和请求结果">Ubuntu：记录发行版和请求结果</a></li><li class="toc-h2"><a href="#一份可以复制的记录格式">一份可以复制的记录格式</a></li><li class="toc-h2"><a href="#参考资料">参考资料</a></li></ol>
+        </nav>
+        <div class="article-main">
+          <article class="prose"><p>“连不上”很难靠一句话定位。把系统、测试目标、命令和错误阶段记下来，别人才能判断问题出在本机代理入口、DNS、TCP、TLS，还是网站响应。</p>
+<p>本文用 <code>https://example.com/</code> 和本机代理 <code>127.0.0.1:7890</code> 举例。请换成自己要测试的公开网址和实际端口。不要记录密码、订阅链接、Cookie 或带令牌的完整地址。</p>
+<h2 id="记录前先固定条件">记录前先固定条件</h2>
+<p>同一轮对照尽量使用同一设备、网络和目标网址，并记录时间及是否显式指定代理。一次只改一个条件。如果同时换网络、节点和 DNS，即使结果改变，也不知道是哪一步造成的。</p>
+<p>准备下面这几项即可：</p>
+<ul>
+<li>系统版本、curl 版本；</li>
+<li>测试时间和网络类型，例如 Wi-Fi 或移动热点；</li>
+<li>目标主机名和端口，不含私人路径或查询参数；</li>
+<li>使用直连、系统代理、TUN，还是命令行显式代理；</li>
+<li>完整错误行、HTTP 状态及 curl 退出码；</li>
+<li>为复现所做的设置变更，以及是否已恢复。</li>
+</ul>
+<h2 id="windows-powershell-记录模板">Windows：PowerShell 记录模板</h2>
+<p>打开 Windows Terminal 的 PowerShell 标签页，先记录系统和 curl 版本：</p>
+<pre><code class="language-powershell">Get-ComputerInfo | Select-Object WindowsProductName, WindowsVersion, OsBuildNumber
+curl.exe --version
+Get-Date -Format o
+</code></pre>
+<p>执行一次测试。这里指定本机 HTTP 代理；如果测直连，可去掉 <code>--proxy</code>，但注意系统 TUN 或 VPN 仍可能接管流量。</p>
+<pre><code class="language-powershell">curl.exe -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o NUL
+$LASTEXITCODE
+</code></pre>
+<p>将 PowerShell 从 <code>curl.exe -q</code> 开始的详细错误输出、时间、退出码和网络类型记入本地文本文件。<code>-q</code> 忽略默认 curl 配置文件，但不清除代理环境变量。Windows PowerShell 使用 <code>curl.exe</code>，避免旧版同名别名。[1]</p>
+<h2 id="macos-用终端保存必要输出">macOS：用终端保存必要输出</h2>
+<p>打开“终端”，记录系统、curl 版本和时间：</p>
+<pre><code class="language-sh">sw_vers
+curl --version
+date '+%Y-%m-%dT%H:%M:%S%z'
+</code></pre>
+<p>运行测试并保存标准输出和错误信息：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null 2&gt;&amp;1
+printf 'curl exit=%s\n' &quot;$?&quot;
+</code></pre>
+<p>把目标主机名、是否走代理、命令输出和退出码放在同一份记录里。若要比较直连和代理，分别执行并标注模式，不要把两次输出混在一起。</p>
+<h2 id="ubuntu-记录发行版和请求结果">Ubuntu：记录发行版和请求结果</h2>
+<p>打开终端，记录发行版、内核、curl 版本和时间：</p>
+<pre><code class="language-sh">cat /etc/os-release
+uname -r
+curl --version
+date '+%Y-%m-%dT%H:%M:%S%z'
+</code></pre>
+<p>运行同一目标的测试：</p>
+<pre><code class="language-sh">curl -q --proxy http://127.0.0.1:7890 --connect-timeout 10 --max-time 30 -v https://example.com/ -o /dev/null 2&gt;&amp;1
+printf 'curl exit=%s\n' &quot;$?&quot;
+</code></pre>
+<p>若 <code>curl</code> 尚未安装，记录这一点；安装软件包失败属于测试准备问题，不能当作网站连接结果。分享日志之前检查代理变量、命令参数和输出中是否含有凭据。[2]</p>
+<h2 id="一份可以复制的记录格式">一份可以复制的记录格式</h2>
+<pre><code class="language-text">时间：2026-12-17 14:30 +08:00
+系统与版本：
+网络类型：
+客户端及版本（如适用）：
+curl 版本与 TLS 后端：
+目标主机名和端口：
+连接方式：直连 / 系统代理 / TUN / 显式代理
+复现命令（删除认证信息后）：
+错误原文与退出码：
+是否复现、复现次数：
+已尝试的单项改动及结果：
+</code></pre>
+<p>时间和版本有助于别人判断记录对应哪个环境；但一次失败不能证明服务持续故障。涉及私人站点时，只写主机名或用占位符，不附带路径、账号和查询参数。</p>
+<p>整理好记录后，可以先按<a href="https://ladderer.com/articles/dns-tcp-tls-timeout/">DNS、TCP、TLS 阶段</a>定位，再决定是否需要反馈给服务提供方。涉及订阅、密钥和内部地址的字段，分享前都要脱敏。</p>
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>[1] <a href="https://learn.microsoft.com/en-us/windows/curl/">Microsoft：Windows 中的 curl</a></li>
+<li>[2] <a href="https://curl.se/docs/manpage.html">curl 官方手册：详细输出、超时和退出码</a></li>
+</ul>
+<p>命令依据官方文档整理，三平台实机结果待补充。</p>
+</article>
+          <nav class="related-reading" aria-labelledby="related-title"><h2 id="related-title">下一步阅读</h2><ul><li><a href="/articles/dns-tcp-tls-timeout/">区分 DNS、TCP、TLS 超时</a><p>沿着 curl 请求阶段，判断失败在解析、连接还是握手。</p></li><li><a href="/articles/report-connection-problem/">连接故障反馈</a><p>把时间、版本、故障范围和脱敏日志整理成一份可复制的反馈。</p></li></ul></nav>
+          <div class="article-caution">本文为一般性科普，不构成服务推荐或法律意见。项目支持范围会变化，使用前请核对官方文档及所在地规则。</div>
+        </div>
+        <aside class="series-sidebar">
+          <nav aria-label="本组文章">
+            <a class="back-link" href="/#chapters">查看全部 32 篇文章 →</a>
+            <div class="sidebar-group"><h2>代理连接实操</h2>
+      <a href="/articles/curl-http-proxy-test/">
+        <span>20</span>curl 测试 HTTP 代理
+      </a>
+      <a href="/articles/curl-socks5-proxy-test/">
+        <span>21</span>curl 测试 SOCKS5 代理
+      </a>
+      <a href="/articles/compare-direct-proxy/">
+        <span>22</span>对照直连与代理请求
+      </a>
+      <a href="/articles/find-proxy-listening-port/">
+        <span>23</span>查询代理监听端口
+      </a>
+      <a href="/articles/connection-refused/">
+        <span>24</span>排查 Connection refused
+      </a>
+      <a href="/articles/dns-tcp-tls-timeout/">
+        <span>25</span>区分 DNS、TCP、TLS 超时
+      </a>
+      <a href="/articles/https-certificate-errors/">
+        <span>26</span>排查 HTTPS 证书错误
+      </a>
+      <a href="/articles/browser-terminal-egress/">
+        <span>27</span>对照浏览器和终端出口
+      </a>
+      <a href="/articles/curl-proxy-environment-variables/">
+        <span>28</span>检查环境变量是否影响 curl
+      </a>
+      <a href="/articles/curl-no-proxy/">
+        <span>29</span>检查 NO_PROXY 例外
+      </a>
+      <a href="/articles/http-connect-response/">
+        <span>30</span>读懂 HTTP CONNECT 响应
+      </a>
+      <a href="/articles/network-test-record/" aria-current="page">
+        <span>31</span>制作可复现的测试记录
+      </a>
+      <a href="/articles/check-client-package-version/">
+        <span>32</span>核对安装包架构和核心版本
+      </a></div>
+          </nav>
+          <nav class="article-pagination" aria-label="上一篇与下一篇">
+      <a rel="prev" href="/articles/http-connect-response/"><small>← 上一篇</small><strong>读懂 HTTP CONNECT 响应</strong></a>
+      <a rel="next" href="/articles/check-client-package-version/"><small>下一篇 →</small><strong>核对安装包架构和核心版本</strong></a></nav>
+        </aside>
+      </main><footer class="site-footer"><div><a class="footer-brand" href="/">科学上网入门手册</a><p>先理解，再选择。让每一次连接都有据可循。</p></div><div class="footer-links"><a href="/about/">关于与使用边界</a><a href="https://github.com/fiamitaa" rel="noopener">GitHub 主页 ↗</a><a href="#top">回到顶部 ↑</a></div><p class="footer-note">独立科普手册 · 科普内容与服务分开 · 内容复核 2026-10-18</p></footer></body></html>

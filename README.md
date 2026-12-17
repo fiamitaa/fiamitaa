@@ -68,3 +68,6 @@
 
 - [检查 NO_PROXY 例外](https://ladderer.com/articles/curl-no-proxy/)：核对代理例外匹配。
 - [读懂 HTTP CONNECT 响应](https://ladderer.com/articles/http-connect-response/)：分清隧道建立与网站响应。
+
+- [制作可复现的网络测试记录](https://ladderer.com/articles/network-test-record/)：把命令、系统和错误阶段整理成可交接记录。
+- [核对安装包架构和核心版本](https://ladderer.com/articles/check-client-package-version/)：确认系统、安装包与运行组件信息。
