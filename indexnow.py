@@ -41,7 +41,11 @@ url_list = [
     "https://ladderer.com/articles/https-certificate-errors/",
     "https://ladderer.com/articles/browser-terminal-egress/",
     "https://ladderer.com/articles/curl-proxy-environment-variables/",
-    "https://ladderer.com/about/"
+    "https://ladderer.com/about/",
+	"https://ladderer.com/articles/curl-no-proxy/",
+	"https://ladderer.com/articles/http-connect-response/",
+	"https://ladderer.com/articles/network-test-record/",
+	"https://ladderer.com/articles/check-client-package-version/"
 ]
 # ==============================================================
 
